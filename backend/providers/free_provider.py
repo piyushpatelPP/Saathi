@@ -269,35 +269,42 @@ def extract_json_object(raw: str) -> dict:
     raise json.JSONDecodeError("Unable to repair/parse JSON object", cleaned, 0)
 
 
+def _is_real_key(val: str) -> bool:
+    v = (val or "").strip()
+    if not v:
+        return False
+    low = v.lower()
+    return not (low.startswith("your_") or "placeholder" in low or low in ("changeme", "xxx"))
+
+
 class FreeVoiceProvider(BaseVoiceProvider):
     """Zero-cost fast voice pipeline with multi-model fallback.
 
     STT  → Groq Whisper (with noise gate) or browser Web Speech API fallback
-    LLM  → Groq fast JSON models (no retry stall; instant model/Gemini failover)
-    TTS  → Microsoft Edge-TTS at brisk +14% natural speaking pace
+    LLM  → Groq fast JSON models, Gemini, or built-in keyless demo fallback
+    TTS  → Microsoft Edge-TTS at brisk natural speaking pace
     """
 
     name = "free"
 
     def __init__(self) -> None:
-        self.groq_key = os.getenv("GROQ_API_KEY", "").strip()
-        self.gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+        raw_groq = os.getenv("GROQ_API_KEY", "").strip()
+        raw_gemini = os.getenv("GEMINI_API_KEY", "").strip()
+        self.groq_key = raw_groq if _is_real_key(raw_groq) else ""
+        self.gemini_key = raw_gemini if _is_real_key(raw_gemini) else ""
         self.groq_stt_model = (os.getenv("GROQ_STT_MODEL", "whisper-large-v3-turbo").strip() or "whisper-large-v3-turbo")
         self.groq_llm_model = (os.getenv("GROQ_LLM_MODEL", "openai/gpt-oss-120b").strip() or "openai/gpt-oss-120b")
         self.gemini_model = (os.getenv("GEMINI_MODEL", "gemini-3-flash-preview").strip() or "gemini-3-flash-preview")
 
         self.stt_mode = "cloud" if self.groq_key else "browser"
+        self._has_llm_key = bool(self.groq_key or self.gemini_key)
 
         if self.groq_key:
             self._llm_backend = "groq"
         elif self.gemini_key:
             self._llm_backend = "gemini"
         else:
-            raise RuntimeError(
-                "No free LLM API key found in backend/.env.\n"
-                "• Groq  (free, fast): https://console.groq.com  → set GROQ_API_KEY\n"
-                "• Gemini (free):       https://aistudio.google.com → set GEMINI_API_KEY"
-            )
+            self._llm_backend = "demo_keyless"
 
         self.tts_mode = "edge"
 
@@ -329,16 +336,21 @@ class FreeVoiceProvider(BaseVoiceProvider):
 
     @property
     def capabilities(self) -> dict:
+        llm_label = (
+            "Groq"
+            if self._llm_backend == "groq"
+            else ("Gemini" if self._llm_backend == "gemini" else "Demo Fallback")
+        )
         return {
             "provider": self.name,
             "stt_mode": self.stt_mode,
             "tts_mode": self.tts_mode,
             "llm": self._llm_backend,
+            "has_llm_key": self._has_llm_key,
             "ready": True,
-            "label": "Free Tier",
+            "label": "Free Tier" if self._has_llm_key else "Demo Mode (No Key)",
             "detail": f"STT: {'Groq Whisper' if self.stt_mode == 'cloud' else 'Browser'} · "
-                      f"LLM: {'Groq' if self._llm_backend == 'groq' else 'Gemini'} · "
-                      "TTS: Edge Neural",
+                      f"LLM: {llm_label} · TTS: Edge Neural",
         }
 
     # ── STT ───────────────────────────────────────────────────────────────────
@@ -529,6 +541,8 @@ class FreeVoiceProvider(BaseVoiceProvider):
         user_prompt: str,
         temperature: float = 0.25,
     ) -> dict:
+        if self._llm_backend == "demo_keyless":
+            raise RuntimeError("API key not set — using offline demo fallback.")
         if self._llm_backend == "groq":
             if self.gemini_key and time.monotonic() < self._groq_cooldown_until:
                 return await self._gemini_generate(system_prompt, user_prompt, temperature)

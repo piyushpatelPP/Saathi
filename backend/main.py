@@ -201,6 +201,14 @@ def clean_error_message(exc: Exception) -> str:
     return msg
 
 
+def _is_real_key(val: str) -> bool:
+    v = (val or "").strip()
+    if not v:
+        return False
+    low = v.lower()
+    return not (low.startswith("your_") or "placeholder" in low or low in ("changeme", "xxx"))
+
+
 def build_provider(mode: Optional[str] = None) -> BaseVoiceProvider:
     """Instantiate the appropriate voice provider based on env + optional override."""
     if mode is None:
@@ -211,13 +219,13 @@ def build_provider(mode: Optional[str] = None) -> BaseVoiceProvider:
 
     # Auto-detect: if Sarvam key is real and mode not explicitly "free" → try sarvam
     sarvam_key = os.getenv("SARVAM_API_KEY", "").strip()
-    sarvam_key_valid = bool(sarvam_key and sarvam_key != "your_sarvam_api_key_here")
+    sarvam_key_valid = _is_real_key(sarvam_key)
 
     if mode == "sarvam" or (not mode and sarvam_key_valid):
         logger.info("Initializing SarvamVoiceProvider")
         return SarvamVoiceProvider()
 
-    logger.info("Initializing FreeVoiceProvider (Groq/Gemini + Edge-TTS)")
+    logger.info("Initializing FreeVoiceProvider (Groq/Gemini/Demo + Edge-TTS)")
     return FreeVoiceProvider()
 
 
@@ -248,9 +256,14 @@ def get_default_provider() -> BaseVoiceProvider:
 @app.get("/health")
 async def health() -> dict:
     p = _default_provider
+    has_any_key = any(
+        _is_real_key(os.getenv(k, ""))
+        for k in ("SARVAM_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY")
+    )
     return {
         "status": "ok" if p is not None else "needs_config",
         "provider": p.name if p else os.getenv("VOICE_PROVIDER", "free"),
+        "has_keys": has_any_key,
         "capabilities": p.capabilities if p else {},
         "error": _default_provider_error,
     }
@@ -259,17 +272,22 @@ async def health() -> dict:
 @app.get("/api/config")
 async def get_config() -> dict:
     p = _default_provider
+    has_sarvam = _is_real_key(os.getenv("SARVAM_API_KEY", ""))
+    has_groq = _is_real_key(os.getenv("GROQ_API_KEY", ""))
+    has_gemini = _is_real_key(os.getenv("GEMINI_API_KEY", ""))
+    keyless_notice = (
+        None
+        if (has_sarvam or has_groq or has_gemini)
+        else "API key not set — running interactive Demo Mode. Add GROQ_API_KEY, GEMINI_API_KEY, or SARVAM_API_KEY in .env for live AI."
+    )
     return {
         "provider": p.name if p else "free",
         "ready": p is not None,
         "capabilities": p.capabilities if p else {"provider": "free", "stt_mode": "browser"},
-        "error": _default_provider_error,
-        "has_sarvam_key": bool(
-            os.getenv("SARVAM_API_KEY", "").strip()
-            and os.getenv("SARVAM_API_KEY") != "your_sarvam_api_key_here"
-        ),
-        "has_groq_key": bool(os.getenv("GROQ_API_KEY", "").strip()),
-        "has_gemini_key": bool(os.getenv("GEMINI_API_KEY", "").strip()),
+        "error": _default_provider_error or keyless_notice,
+        "has_sarvam_key": has_sarvam,
+        "has_groq_key": has_groq,
+        "has_gemini_key": has_gemini,
         "source_languages": [
             {"code": "en-IN", "label": "English", "native": "English"},
             {"code": "hi-IN", "label": "Hindi", "native": "हिन्दी"},
@@ -423,14 +441,16 @@ class SessionOrchestrator:
         return self._backup_free
 
     def _deterministic_json_fallback(self, system_prompt: str, user_prompt: str) -> dict:
-        """Last-resort deterministic state fallback so live sessions never crash if all cloud LLMs fail."""
+        """Last-resort deterministic state fallback so live sessions never crash if all cloud LLMs fail or no key is set."""
         if "BRIEFING_PARSER" in system_prompt or '"checklist"' in system_prompt:
+            m_instr = re.search(r'User instruction:\s*"([^"]+)"', user_prompt)
+            clean_obj = (m_instr.group(1) if m_instr else user_prompt).strip()[:120]
             return {
-                "objective": user_prompt[:120],
+                "objective": clean_obj,
                 "local_context_role": "Local",
                 "persona_hint": "Anna",
                 "checklist": [
-                    {"id": "main_detail", "label": "Confirm Request", "question_intent": user_prompt[:100]}
+                    {"id": "main_detail", "label": "Confirm Request", "question_intent": clean_obj[:100]}
                 ],
                 "hard_guardrails": [],
                 "keyterms": [],
@@ -442,14 +462,23 @@ class SessionOrchestrator:
             }
         if "spoken_question" in system_prompt or "detected_lang" in system_prompt:
             lang = self.digital.preview_lang or "en-IN"
+            low = user_prompt.lower()
             cat_id = self.digital.category_id or "pothole"
+            if any(w in low for w in ("light", "lamp", "bijli", "bulb", "pole", "లైట్", "लाइट")):
+                cat_id = "streetlight"
+            elif any(w in low for w in ("water", "pipe", "leak", "paani", "నీళ్ళు")):
+                cat_id = "water"
+            elif any(w in low for w in ("clinic", "hospital", "doctor", "opd", "medicine")):
+                cat_id = "clinic"
+            elif any(w in low for w in ("ration", "bill", "card")):
+                cat_id = "ration"
             q = DIGITAL_CATEGORIES.get(cat_id, {}).get("card_prompt", {}).get(
                 lang, "Which exact area or landmark is this at?"
             )
             return {
                 "detected_lang": lang,
                 "category_id": cat_id,
-                "issue_value": user_prompt[:100],
+                "issue_value": user_prompt.replace('User said: "', "").rstrip('"')[:100],
                 "location_value": None,
                 "duration_value": None,
                 "asking_slot": "location",
@@ -457,8 +486,28 @@ class SessionOrchestrator:
                 "question_english_gloss": "Which exact area or landmark is this at?",
             }
         if "asking_slot" in system_prompt or "updated_slots" in system_prompt:
+            reply_clean = user_prompt.replace('User replied: "', "").rstrip('"').strip()
+            slots_now = self.digital.slots_dict()
+            if not slots_now.get("location"):
+                return {
+                    "user_english_gloss": reply_clean,
+                    "updated_slots": {"location": reply_clean[:100]},
+                    "next_action": "ASK",
+                    "asking_slot": "duration",
+                    "spoken_reply": "How long has this issue been happening?",
+                    "english_gloss": "How long has this issue been happening?",
+                }
+            if not slots_now.get("duration"):
+                return {
+                    "user_english_gloss": reply_clean,
+                    "updated_slots": {"duration": reply_clean[:80]},
+                    "next_action": "OFFER_PHOTO",
+                    "asking_slot": "photo",
+                    "spoken_reply": "Would you like to attach a photo or submit right away?",
+                    "english_gloss": "Would you like to attach a photo or submit right away?",
+                }
             return {
-                "user_english_gloss": user_prompt,
+                "user_english_gloss": reply_clean,
                 "updated_slots": {},
                 "next_action": "READY_TO_SUBMIT",
                 "asking_slot": None,
