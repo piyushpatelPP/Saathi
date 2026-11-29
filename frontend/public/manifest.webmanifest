@@ -1,0 +1,24 @@
+{
+  "name": "Saathi — Bilingual Voice Companion",
+  "short_name": "Saathi",
+  "description": "Face-to-face autonomous bilingual voice companion",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F6F2",
+  "theme_color": "#E05A2B",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23E05A2B'/%3E%3Ccircle cx='96' cy='80' r='28' fill='white'/%3E%3Cpath d='M50 148 Q96 108 142 148' stroke='white' stroke-width='10' fill='none' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='100' fill='%23E05A2B'/%3E%3Ccircle cx='256' cy='210' r='75' fill='white'/%3E%3Cpath d='M130 400 Q256 290 382 400' stroke='white' stroke-width='26' fill='none' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
