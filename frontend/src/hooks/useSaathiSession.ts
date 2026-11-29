@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MicVAD } from "@ricky0123/vad-web";
+import { BACKEND_HTTP_BASE, getBackendWsBase } from "../config";
 import type {
   ApprovalContext,
   BriefData,
@@ -761,7 +762,7 @@ export function useSaathiSession() {
     let pingTimer: number | null = null;
     let backoffMs = 600;
 
-    fetch("/api/config")
+    fetch(`${BACKEND_HTTP_BASE}/api/config`)
       .then((r) => r.json())
       .then((cfg) => {
         if (cancelled) return;
@@ -774,9 +775,7 @@ export function useSaathiSession() {
 
     const connectWs = () => {
       if (cancelled) return;
-      const proto = window.location.protocol === "https:" ? "wss" : "ws";
-      const wsBase = import.meta.env.VITE_WS_URL || `${proto}://${window.location.host}`;
-      const ws = new WebSocket(`${wsBase}/ws/session/${sessionId}`);
+      const ws = new WebSocket(`${getBackendWsBase()}/ws/session/${sessionId}`);
       ws.binaryType = "arraybuffer";
       wsRef.current = ws;
 

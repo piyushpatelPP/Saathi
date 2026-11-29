@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Loader2, Mic, MicOff, Volume2, X } from "lucide-react";
 import type { AppLang } from "../i18n";
 import { SUPPORTED_LANGS, useLang } from "../contexts/LangContext";
+import { BACKEND_HTTP_BASE } from "../config";
 
 interface Props {
   onSelect: (lang: AppLang) => void;
@@ -173,7 +174,7 @@ export function WelcomeLanguageModal({ onSelect, onDismiss }: Props) {
             offset += c.length;
           }
           setDetectingCloud(true);
-          fetch("/api/detect-language", {
+          fetch(`${BACKEND_HTTP_BASE}/api/detect-language`, {
             method: "POST",
             headers: { "Content-Type": "application/octet-stream" },
             body: merged.buffer,

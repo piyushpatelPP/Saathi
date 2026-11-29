@@ -4,14 +4,13 @@ import { FileText, X, Loader2, ExternalLink, MapPin, ArrowLeft } from "lucide-re
 import type { GrievanceRecord } from "../types";
 import { useLang } from "../contexts/LangContext";
 import { DigitalReceiptCard } from "./DigitalReceiptCard";
+import { BACKEND_HTTP_BASE } from "../config";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   onCountChange?: (count: number) => void;
 }
-
-const BACKEND_HTTP_BASE = (import.meta.env.VITE_API_URL as string | undefined) || "";
 
 function formatShortDate(iso: string): string {
   try {

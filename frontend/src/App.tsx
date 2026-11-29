@@ -14,8 +14,7 @@ import { MyReportsDrawer } from "./components/MyReportsDrawer";
 import { useLang } from "./contexts/LangContext";
 import { appLangToBcp47, type AppLang } from "./i18n";
 import type { AppMode } from "./types";
-
-const BACKEND_HTTP_BASE = (import.meta.env.VITE_API_URL as string | undefined) || "";
+import { BACKEND_HTTP_BASE } from "./config";
 
 export function App() {
   const s = useSaathiSession();
