@@ -1,4 +1,4 @@
-# Saathi --- Autonomous Bilingual Voice Companion (PWA)
+# Saathi -- Autonomous Bilingual Voice Companion (PWA)
 
 **Saathi** (`SaathiVoice`) is an universal, face-to-face autonomous
 bilingual voice companion designed for everyday cross-language
