@@ -1,6 +1,6 @@
 # Saathi — Autonomous Bilingual Voice Companion (PWA)
 
-**Saathi** (`SaathiVoice`) is a universal, face-to-face autonomous bilingual voice companion designed for everyday cross-language communication in India. It is **not** a sentence-by-sentence translator. It runs a complete 3-stage autonomous proxy loop:
+**Saathi** (`SaathiVoice`) is an universal, face-to-face autonomous bilingual voice companion designed for everyday cross-language communication in India. It is **not** a sentence-by-sentence translator. It runs a complete 3-stage autonomous proxy loop:
 
 1. **Stage 1 — Natural Briefing:** Speak or type your goal, budget, and constraints in English / Hindi / Hinglish. Saathi dynamically builds a live mission brief: `objective`, `checklist` of practical items to verify, `hard_guardrails`, and `keyterms` to boost STT accuracy.
 2. **Stage 2 — Autonomous Face-to-Face Proxy:** Turn the phone toward the local speaker (Telugu, Tamil, Kannada, Bengali, Marathi, Hindi). Saathi introduces itself warmly in their native script and voice, asks one crisp colloquial follow-up per turn, tracks answers on live Bento Fact Cards visible to you in English, and triggers a 1-tap decision sheet if a hard guardrail is crossed.
@@ -217,6 +217,8 @@ npm run build
 ---
 
 *Built with Sarvam AI · Groq · React 19 · FastAPI · Framer Motion*
-#   S a a t h i  
- #   S a a t h i  
+#   S a a t h i 
+ 
+ #   S a a t h i 
+ 
  
